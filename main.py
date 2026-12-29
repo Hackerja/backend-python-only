@@ -17,7 +17,6 @@ from database.crud import (
     create_user,
     delete_expense,
     get_expense,
-    get_expense_by_id,
     get_user_by_email,
     get_user_by_id,
     update_expense,
@@ -32,6 +31,7 @@ class ExpenseCreate(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     currency: str = Field(min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$")
     description: Optional[str] = None
+    category: str = Field(max_length=15)
 
     @field_validator("currency")
     @classmethod
@@ -172,7 +172,7 @@ async def login(
     token = create_access_token(subject=str(user.id))
     return TokenResponse(access_token=token)
 
-
+from sqlalchemy.exc import IntegrityError
 @app.post(
     "/accounts",
     response_model=UserResponse,
@@ -182,7 +182,16 @@ async def create_account(
     payload: UserCreate,
     db: AsyncSession = Depends(get_db),
 ) -> UserResponse:
-    existing_user = await get_user_by_email(db, payload.email)
+    try:
+
+        existing_user = await get_user_by_email(db, payload.email)
+
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+        detail="An account with this email already exists.",)
+
+    
     if existing_user is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -205,15 +214,14 @@ async def create_account(
 async def create_expense(
     payload: ExpenseCreate,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ) -> ExpenseResponse:
     try:
         return await add_expense(
-            session=db,
             user_id=current_user.id,
             amount=payload.amount,
             currency=payload.currency,
             description=payload.description,
+            category=payload.category
         )
     except ValueError as exc:
         raise HTTPException(
@@ -248,7 +256,7 @@ class expensepayload(BaseModel):
 
 
 @app.get(
-    "/get",
+    "/expense",
     response_model=list[CategoryExpenseSummary],
     status_code=status.HTTP_200_OK,
 )
@@ -320,27 +328,6 @@ async def remove_expense(
         )
 
 
-@app.get(
-    "/expenses/{expense_id}",
-    response_model=ExpenseResponse,
-    status_code=status.HTTP_200_OK,
-)
-async def read_expense(
-    expense_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> ExpenseResponse:
-    expense = await get_expense_by_id(
-        session=db,
-        user_id=current_user.id,
-        expense_id=expense_id,
-    )
-    if expense is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Expense not found.",
-        )
-    return expense
 
 
 

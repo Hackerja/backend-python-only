@@ -4,8 +4,9 @@ from typing import Optional
 import httpx
 from pwdlib import PasswordHash
 from sqlalchemy import func, select
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from database.connection import  AsyncSessionLocal
 from database.database_schema import Expense, User
 
 password_hash = PasswordHash.recommended()
@@ -34,10 +35,10 @@ async def get_exchange_rate_to_inr(currency: str) -> Decimal:
 
 
 async def add_expense(
-    session: AsyncSession,
     user_id: int,
     amount: Decimal,
     currency: str,
+    category: str,
     description: Optional[str] = None,
 ) -> Expense:
     """Create and save a new expense entry, converting non-INR amounts to INR."""
@@ -47,19 +48,22 @@ async def add_expense(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
 
-    expense = Expense(
-        user_id=user_id,
-        amount=amount,
-        currency=normalized_currency,
-        exchange_rate=exchange_rate,
-        total_amount=total_amount,
-        description=description,
-    )
+    async with AsyncSessionLocal() as session:
 
-    session.add(expense)
-    await session.commit()
-    await session.refresh(expense)
-    return expense
+        expense = Expense(
+            user_id=user_id,
+            amount=amount,
+            currency=normalized_currency,
+            exchange_rate=exchange_rate,
+            total_amount=total_amount,
+            description=description,
+            category=category,
+        )
+
+        session.add(expense)
+        await session.commit()
+        await session.refresh(expense)
+        return expense
 
 
 async def get_user_by_id(session: AsyncSession, user_id: int) -> Optional[User]:
@@ -188,13 +192,6 @@ async def delete_expense(
     await session.commit()
     return True
 
-
-async def get_expense_by_id(
-    session: AsyncSession,
-    user_id: int,
-    expense_id: int,
-) -> Optional[Expense]:
-    """Fetch a single expense owned by `user_id`, or None if not found."""
     
 
 
