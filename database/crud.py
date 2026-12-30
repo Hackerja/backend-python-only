@@ -4,10 +4,11 @@ from typing import Optional
 import httpx
 from pwdlib import PasswordHash
 from sqlalchemy import func, select
-from fastapi import Depends
+from fastapi import Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.connection import  AsyncSessionLocal
 from database.database_schema import Expense, User
+from fastapi import HTTPException
 
 password_hash = PasswordHash.recommended()
 EXCHANGE_RATE_API_URL = "https://open.er-api.com/v6/latest/{currency}"
@@ -142,7 +143,11 @@ async def get_expense(session: AsyncSession, user_id: int, filter_by, expense_id
         return list(result.scalars().all())
 
     else:
-        return 'provide something'
+        raise HTTPException(
+            status_code= status.HTTP_400_BAD_REQUEST,
+            detail='provide either expensse id or filter-by'
+
+        )
 
 async def update_expense(
     session: AsyncSession,

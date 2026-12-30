@@ -568,14 +568,17 @@ def test_list_expenses_handles_unexpected_db_error_with_500(auth_client):
     assert "DB down" in response.json()["detail"]
 
 
-def test_get_expense_crud_without_filter_or_id_returns_prompt():
+def test_get_expense_crud_without_filter_or_id_raises_400():
     # Direct CRUD check: calling get_expense with neither filter_by nor expense_id
-    # hits the else branch and returns 'provide something'.
+    # must raise HTTPException with status 400.
     import asyncio
+    from fastapi import HTTPException
     from database.crud import get_expense
 
-    result = asyncio.run(get_expense(AsyncMock(), user_id=1, filter_by=None, expense_id=None))
-    assert result == "provide something"
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(get_expense(AsyncMock(), user_id=1, filter_by=None, expense_id=None))
+
+    assert exc_info.value.status_code == 400
 
 
 # ---------------------------------------------------------------------------

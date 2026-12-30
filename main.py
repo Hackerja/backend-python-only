@@ -268,6 +268,8 @@ async def list_expenses(
 ) -> list[CategoryExpenseSummary]:
     try:
         return await get_expense(session=db, user_id=current_user.id, filter_by=filter_by, expense_id=expense_id)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
